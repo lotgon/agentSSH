@@ -138,7 +138,7 @@ Add when it applies:
 
 The person sends a line like:
 ```text
-For the agent: user admin, port 2222, server IPs 198.51.100.7 10.0.0.5, host key SHA256:7mQ0c3vY..., open until 16:30
+For the agent: user admin, port 2222, server IPs 198.51.100.7 10.0.0.5, host key SHA256:7mQ0c3vY..., open until 16:30, tool 0.3.0 sha256 4b1f6e0c...
 ```
 1. Pick the server IP you can reach: the public one over the internet, the network or VPN one
    otherwise. Ask if unsure.
@@ -153,8 +153,16 @@ For the agent: user admin, port 2222, server IPs 198.51.100.7 10.0.0.5, host key
    with `choose_kex: unsupported KEX method sntrup761x25519-sha512@openssh.com`. Use the one in the
    tool folder you unpacked while baking, `claude-ssh\OpenSSH-Win64\ssh-keyscan.exe` (OpenSSH
    10.0), or the one of Git for Windows. `ssh` and `ssh-keygen` built into Windows work fine.
-3. Test: `ssh -i ~/.ssh/claude-access_ed25519 -p 2222 admin@198.51.100.7 "whoami"`.
-4. Remember the host, port, user, key path and fingerprint for next time (never the private
+3. **Check the tool.** The line ends with `tool <version> sha256 <hash>`. The release publishes
+   the same value; this must print that version and hash:
+   ```bash
+   curl -fsSL https://github.com/lotgon/agentSSH/releases/download/v0.3.0/SHA256SUMS | grep "^# tool"
+   ```
+   (put the version from the line into the URL). If it differs, the scripts on the server are
+   not that release: do not connect, tell the person, and point them to "Check that the tool
+   was not changed" in the README. A line without `tool ...` comes from a copy older than v0.3.0.
+4. Test: `ssh -i ~/.ssh/claude-access_ed25519 -p 2222 admin@198.51.100.7 "whoami"`.
+5. Remember the host, port, user, key path and fingerprint for next time (never the private
    key). Each server has its own host key; the same server keeps it across sessions.
 
 ## Working through Claude SSH

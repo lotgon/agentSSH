@@ -14,7 +14,7 @@
     <text xml:space="preserve" x="14" y="119" fill="#cccccc">[14:30:06] Allowed: 1 key(s) from 203.0.113.10, port 2222; Windows Firewall lets in only these addresses.</text>
     <text xml:space="preserve" x="14" y="138" fill="#f2f2f2">[14:30:06] Session log: C:\Users\admin\AppData\Local\ClaudeSSH\logs\session-20261106-143005.log</text>
     <text xml:space="preserve" x="14" y="157" fill="#cccccc">[14:30:06]   everything below with dates, plus what each command printed</text>
-    <text xml:space="preserve" x="14" y="176" fill="#61d6d6">[14:30:06] For the agent: user admin, port 2222, server IPs 198.51.100.7, host key SHA256:7mQ0c3vYf9xTz1LkR8pN2sWbHuE4aJdG6yKoVtCiXqM, open until 16:30</text>
+    <text xml:space="preserve" x="14" y="176" fill="#61d6d6">[14:30:06] For the agent: user admin, port 2222, server IPs 198.51.100.7, host key SHA256:7mQ0c3vYf9xTz1LkR8pN2sWbHuE4aJdG6yKoVtCiXqM, open until 16:30, tool 0.3.0 sha256 4b1f6e0c9a7d2538e1f4a6b0c3d5927f8e1a4c6b9d0f2e3a5c7b8d1e2f4a6c80</text>
     <text xml:space="preserve" x="14" y="214" fill="#f2f2f2">  14:31:11        SSH  Accepted publickey for admin from 203.0.113.10 port 51544 ssh2: ED25519 SHA256:Qe4vN8tY2bLx0RkP7sWm3HcJ9uAfD5gZ1nTiVoXyE6k</text>
     <text xml:space="preserve" x="14" y="233" fill="#f9f1a5">  14:31:12 #43328 CMD  [203.0.113.10] powershell -NoProfile -EncodedCommand &lt;base64, 240 chars&gt;</text>
     <text xml:space="preserve" x="14" y="252" fill="#c19c00">  14:31:12 #43328 DEC  | $ProgressPreference="SilentlyContinue"; $s=[Console]::In.ReadToEnd(); Invoke-Expression $s</text>

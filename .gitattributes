@@ -8,3 +8,4 @@ OpenSSH-Win64/** binary
 # Not part of the release zip (git archive)
 .gitignore export-ignore
 .gitattributes export-ignore
+dev/ export-ignore

@@ -24,7 +24,8 @@ param(
     [string]$DataDir = '',
     [switch]$NoFirewall,
     [switch]$Bake,              # build a baked copy instead of opening SSH
-    [string]$BakeTo = ''        # -Bake: the zip to write (default: Desktop\claude-ssh-baked.zip)
+    [string]$BakeTo = '',       # -Bake: the zip to write (default: Desktop\claude-ssh-baked.zip)
+    [switch]$ToolHash           # print the version and the SHA256 of this tool's code, then exit
 )
 
 Set-StrictMode -Version 2.0
@@ -50,6 +51,47 @@ $MaxLineChars  = 400   # console only: characters shown per line
 function Say {
     param([string]$Text, [string]$Color = 'Gray')
     Write-Host ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $Text) -ForegroundColor $Color
+}
+
+# ---------------------------------------------------------------- tool version and hash
+# One SHA256 over the code of this tool: the three scripts, VERSION and everything in
+# OpenSSH-Win64 (an added file changes it too). Each release publishes the same value in its
+# SHA256SUMS, so the agent and the owner can see that this copy is that release, unchanged.
+# A changed script can print any value: the check that counts is made from outside (README).
+function Get-ToolVersion {
+    $f = Join-Path $Root 'VERSION'
+    if (-not (Test-Path -LiteralPath $f)) { return 'unknown' }
+    return ([IO.File]::ReadAllText($f)).Trim()
+}
+
+function Get-ToolHash {
+    $files = @{}
+    foreach ($n in @('claude-ssh.bat', 'claude-ssh.ps1', 'cmdlog.ps1', 'VERSION')) {
+        $f = Join-Path $Root $n
+        if (Test-Path -LiteralPath $f) { $files[$n] = $f }
+    }
+    if (Test-Path -LiteralPath $Bin) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $Bin -Recurse -File -Force)) {
+            $files[$f.FullName.Substring($Root.TrimEnd('\').Length + 1).Replace('\', '/')] = $f.FullName
+        }
+    }
+    $names = [string[]]@($files.Keys)
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $sb = New-Object Text.StringBuilder
+        foreach ($n in $names) {
+            $hex = ([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($files[$n])))).Replace('-', '').ToLower()
+            [void]$sb.Append($hex).Append('  ').Append($n).Append("`n")
+        }
+        $all = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($sb.ToString()))
+        return ([BitConverter]::ToString($all)).Replace('-', '').ToLower()
+    } finally { $sha.Dispose() }
+}
+
+if ($ToolHash) {
+    Write-Output ('{0} {1}' -f (Get-ToolVersion), (Get-ToolHash))
+    exit 0
 }
 
 function Test-IsAdmin {
@@ -217,7 +259,7 @@ function Read-AllowedKeys {
 # made by hand after that stay until the next different bake. The host key is never baked:
 # every server makes its own.
 $BakedNames = @('claude-ssh.config', 'allowed_keys.txt')
-$ToolFiles  = @('claude-ssh.bat', 'claude-ssh.ps1', 'cmdlog.ps1', 'OpenSSH-Win64', 'README.md', 'assets',
+$ToolFiles  = @('claude-ssh.bat', 'claude-ssh.ps1', 'cmdlog.ps1', 'VERSION', 'OpenSSH-Win64', 'README.md', 'assets',
                 'AGENT-SETUP.md', 'allowed_keys.example.txt', 'claude-ssh.config.example')
 
 # The settings of a file without comments and blank lines: a new bake date is not a change.
@@ -793,6 +835,8 @@ try {
     $fwNote = 'Windows Firewall lets in only these addresses'
     if ($NoFirewall) { $fwNote = 'no firewall rule (-NoFirewall)' }
     $fpHash = $fp; if ($fp -match '(SHA256:\S+)') { $fpHash = $Matches[1] }
+    $toolVer = Get-ToolVersion
+    $toolSum = Get-ToolHash
     Write-Host ''
     Say ('SSH is OPEN until {0:HH:mm} ({1} min). Close this window or press Ctrl+C to stop.' -f $deadline, $minutes) Green
     Say ('Allowed: {0} key(s) from {1}, port {2}; {3}.' -f $pubKeys.Count, ($ips -join ', '), $Port, $fwNote)
@@ -800,13 +844,14 @@ try {
     Say ('Session log: {0}' -f $script:SessionLog) White
     Say '  everything below with dates, plus what each command printed'
     # One line to copy to the agent: everything it needs to connect and check the server.
-    Say ('For the agent: user {0}, port {1}, server IPs {2}, host key {3}, open until {4:HH:mm}' -f `
-        ($me -split '\\')[-1], $Port, ($addrs -join ' '), $fpHash, $deadline) Cyan
+    Say ('For the agent: user {0}, port {1}, server IPs {2}, host key {3}, open until {4:HH:mm}, tool {5} sha256 {6}' -f `
+        ($me -split '\\')[-1], $Port, ($addrs -join ' '), $fpHash, $deadline, $toolVer, $toolSum) Cyan
     Write-Host ''
     Write-LogRecord -Id 0 -Tag 'NOTE' -Lines @(
         ('SSH open until {0:yyyy-MM-dd HH:mm} as {1}, port {2}, from {3}; {4}' -f $deadline, $me, $Port, ($ips -join ', '), $fwNote),
         ('Keys: {0} from {1}' -f $pubKeys.Count, $KeysList), ('Server IPs: {0}' -f ($addrs -join ', ')),
-        ('Host key: {0}' -f $fp), ('Started processes: {0}' -f $procNote))
+        ('Host key: {0}' -f $fp), ('Started processes: {0}' -f $procNote),
+        ('Tool: {0}, sha256 {1} (compare with SHA256SUMS of that release)' -f $toolVer, $toolSum))
 
     # ---- watch: print what happens, stop at the deadline
     while ($true) {
