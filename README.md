@@ -230,7 +230,7 @@ rule). The window shows:
 [14:30:06] Allowed: 1 key(s) from 203.0.113.10, port 2222; Windows Firewall lets in only these addresses.
 [14:30:06] Session log: C:\Users\admin\AppData\Local\ClaudeSSH\logs\session-20261106-143005.log
 [14:30:06]   everything below with dates, plus what each command printed
-[14:30:06] For the agent: user admin, port 2222, server IPs 198.51.100.7, host key SHA256:7mQ0c3vYf9xTz1LkR8pN2sWbHuE4aJdG6yKoVtCiXqM, open until 16:30
+[14:30:06] For the agent: user admin, port 2222, server IPs 198.51.100.7, host key SHA256:7mQ0c3vYf9xTz1LkR8pN2sWbHuE4aJdG6yKoVtCiXqM, open until 16:30, tool 0.3.0 sha256 4b1f6e0c9a7d2538e1f4a6b0c3d5927f8e1a4c6b9d0f2e3a5c7b8d1e2f4a6c80
 ```
 Each start writes a new log file, on the server. To open the folder: Win+R,
 `%LOCALAPPDATA%\ClaudeSSH\logs`.
@@ -239,7 +239,7 @@ Each start writes a new log file, on the server. To open the folder: Win+R,
 know. For example, to Claude Code:
 ```text
 SSH into my Windows server with key ~/.ssh/claude-access_ed25519.
-For the agent: user admin, port 2222, server IPs 198.51.100.7, host key SHA256:7mQ0c3vYf9xTz1LkR8pN2sWbHuE4aJdG6yKoVtCiXqM, open until 16:30
+For the agent: user admin, port 2222, server IPs 198.51.100.7, host key SHA256:7mQ0c3vYf9xTz1LkR8pN2sWbHuE4aJdG6yKoVtCiXqM, open until 16:30, tool 0.3.0 sha256 4b1f6e0c9a7d2538e1f4a6b0c3d5927f8e1a4c6b9d0f2e3a5c7b8d1e2f4a6c80
 Do not connect if the host key differs. How to work through it:
 https://raw.githubusercontent.com/lotgon/agentSSH/main/AGENT-SETUP.md#working-through-claude-ssh
 ```
@@ -437,8 +437,39 @@ Port = 2222
 | `-NoFirewall` | off | no firewall rule and no administrator prompt; processes are checked once a second |
 | `-Bake` | off | no SSH: write a [baked copy](#many-servers-bake-your-settings-in-once) with the settings as they are set up in the data folder |
 | `-BakeTo D:\out.zip` | `Desktop\claude-ssh-baked.zip` | with `-Bake`: where to write the zip |
+| `-ToolHash` | | no SSH: prints the version and the [tool hash](#check-that-the-tool-was-not-changed) |
 
 Example: `claude-ssh.bat -Duration 4h`.
+
+## Check that the tool was not changed
+
+The scripts run with administrator rights, so a changed script is a way into the server. Each
+release has a `SHA256SUMS` file with the SHA256 of every file in it. Two checks:
+
+**Before you start it** (the one that counts). Paste this into PowerShell on the server. It takes
+the list from GitHub and compares the folder with it, without running anything from the folder:
+```powershell
+$tool = "$([Environment]::GetFolderPath('Desktop'))\claude-ssh"   # where you unzipped it
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+$ver  = (Get-Content "$tool\VERSION" -TotalCount 1).Trim()
+$sums = (New-Object Net.WebClient).DownloadString("https://github.com/lotgon/agentSSH/releases/download/v$ver/SHA256SUMS")
+$want = @{}; foreach ($l in $sums -split "`n") { if ($l -match '^([0-9a-f]{64})  claude-ssh/(.+)$') { $want[$Matches[2]] = $Matches[1] } }
+$bad = @()
+foreach ($n in $want.Keys) { $f = Join-Path $tool $n; if (-not (Test-Path -LiteralPath $f) -or (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne $want[$n]) { $bad += "CHANGED  $n" } }
+Get-ChildItem $tool -Recurse -File -Force | ForEach-Object { $n = $_.FullName.Substring($tool.Length + 1).Replace('\', '/'); if (-not $want.ContainsKey($n) -and $n -notlike 'baked/*') { $bad += "EXTRA    $n" } }
+if ($bad -or -not $want.Count) { $bad; "NOT release v${ver}: do not start it" } else { "OK: $($want.Count) files are exactly release v$ver" }
+```
+`baked/` (your keys and addresses) is not part of a release and is skipped.
+
+**At every start.** The `For the agent:` line ends with `tool <version> sha256 <hash>`: one hash
+over the three scripts, `VERSION` and everything in `OpenSSH-Win64`. The same value is in the
+release's `SHA256SUMS` (the line `# tool ...`), and an agent that follows
+[AGENT-SETUP.md](AGENT-SETUP.md) compares them before it connects. `claude-ssh.bat -ToolHash`
+prints it without opening SSH. This catches a wrong or damaged copy, but a script changed on
+purpose can print any value: for that, use the check above.
+
+Neither check helps against someone who already has administrator rights on the server: they can
+change Windows itself.
 
 ## Upgrading from v0.1
 
@@ -507,6 +538,7 @@ real network.
 claude-ssh.bat                 start here: runs claude-ssh.ps1
 AGENT-SETUP.md                 for AI agents: set it up for a person, bake, connect, work through it
 claude-ssh.ps1                 the window: data folder, sshd, firewall, process watch, display, -Bake
+VERSION                        the version, part of the tool hash
 cmdlog.ps1                     run by sshd for every command: runs cmd.exe /c, logs it and its output
 claude-ssh.config.example      settings template
 allowed_keys.example.txt       keys template
